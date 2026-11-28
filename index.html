@@ -1,4 +1,213 @@
-<!doctype html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1f33">
+<link rel="manifest" href="manifest.json">
+<title>SeaMate — Seafarer Tools</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6fa;color:#102337;font-family:system-ui,Arial,sans-serif}
+header{background:#0b1f33;color:white;padding:22px 18px}
+header h1{margin:0;font-size:26px}header p{margin:5px 0 0;color:#b8d5e9}
+main{max-width:760px;margin:auto;padding:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button{border:0;border-radius:10px;padding:11px 14px;background:#0b1f33;color:white;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tabs button{background:#dce7f0;color:#123}.tabs button.active{background:#087e8b;color:white}
+.card{background:white;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #0b1f3310}
+label{display:block;margin:12px 0 5px;font-size:14px;font-weight:600}
+input,select{width:100%;padding:12px;border:1px solid #cbd5df;border-radius:9px;font-size:16px;background:white;color:#102337}
+.result{background:#e8f5f7;border-radius:12px;padding:14px;margin-top:14px;font-size:16px;font-weight:650;line-height:1.5}
+small,.muted{color:#5c6d7b}.hidden{display:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.secondary{background:#dce7f0;color:#123}.danger{background:#a83232}
+.entry{border:1px solid #dce5ec;border-radius:10px;padding:11px;margin:9px 0;font-size:14px}
+.entry strong{display:block}.entry button{margin-top:7px;padding:7px 10px;font-size:12px}
+.status{font-weight:700}.good{color:#087447}.warn{color:#a15c00}
+footer{text-align:center;color:#5c6d7b}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>⚓ SeaMate</h1><p>Smart tools for life at sea</p></header>
+<main>
+<div class="tabs" role="tablist" aria-label="Tools">
+<button class="active" onclick="show('salary',this)">Salary &amp; HRA</button>
+<button onclick="show('ot',this)">Overtime</button>
+<button onclick="show('rest',this)">Rest Hours</button>
+</div>
+
+<section id="salary" class="card">
+<h2>Salary &amp; HRA Calculator</h2>
+<div class="row"><div><label for="cur">Currency</label><select id="cur"><option>USD</option><option>PHP</option><option>EUR</option><option>AED</option><option>SAR</option><option>SGD</option><option>MYR</option><option>GBP</option></select></div><div><label for="basic">Basic salary</label><input id="basic" type="number" value="780" step="0.01"></div></div>
+<label for="otpay">Overtime pay</label><input id="otpay" type="number" value="0" step="0.01">
+<label for="hra">HRA multiplier</label><select id="hra"><option value="0">0 × Basic</option><option value="1">1 × Basic</option><option value="2" selected>2 × Basic</option></select>
+<label for="allow">Other allowances</label><input id="allow" type="number" value="0" step="0.01">
+<label for="ded">Deductions</label><input id="ded" type="number" value="0" step="0.01">
+<button onclick="calcSalary()">Calculate</button><div class="result" id="salaryResult" aria-live="polite">Net salary: —</div>
+</section>
+
+<section id="ot" class="card hidden">
+<h2>Overtime Calculator</h2>
+<div class="row"><div><label for="otcur">Currency</label><select id="otcur"><option>USD</option><option>PHP</option><option>EUR</option><option>AED</option><option>SAR</option><option>SGD</option><option>MYR</option><option>GBP</option></select></div><div><label for="otbasic">Monthly basic</label><input id="otbasic" type="number" value="780" step="0.01"></div></div>
+<div class="row"><div><label for="div">Monthly divisor</label><input id="div" type="number" value="208" step="0.01"></div><div><label for="mult">OT multiplier</label><select id="mult"><option>1</option><option>1.25</option><option selected>1.5</option><option>2</option></select></div></div>
+<label for="hours">OT hours</label><input id="hours" type="number" value="0" step="0.5">
+<label for="otherot">Other OT payment</label><input id="otherot" type="number" value="0" step="0.01">
+<button onclick="calcOT()">Calculate</button><div class="result" id="otResult" aria-live="polite">Overtime pay: —</div><small>Use your contract/company divisor and multiplier.</small>
+</section>
+
+<section id="rest" class="card hidden">
+<h2>Rest Hours Tracker</h2>
+<p class="muted">Record each completed rest period. Your entries are saved on this device.</p>
+<div class="card">
+<h3>Quick tracker</h3>
+<div class="result" id="activeStatus">No rest period currently running.</div>
+<div class="actions">
+<button id="startBtn" onclick="startRest()">Start Rest Now</button>
+<button id="endBtn" class="secondary" onclick="endRest()" disabled>End Rest Now</button>
+</div>
+</div>
+<div class="card">
+<h3>Add a past rest period</h3>
+<label for="restStart">Rest start</label><input id="restStart" type="datetime-local">
+<label for="restEnd">Rest end</label><input id="restEnd" type="datetime-local">
+<button onclick="addManualRest()">Save Rest Period</button>
+</div>
+<div class="card">
+<h3>MLC rest summary</h3>
+<div class="result" id="restSummary">Record your rest periods to see your rolling totals.</div>
+<p><small>Reference thresholds: at least 10 hours of rest in any 24-hour period and 77 hours in any 7-day period. Rest may be divided into no more than 2 periods, one of which must be at least 6 hours; the interval between consecutive rest periods must not exceed 14 hours.</small></p>
+</div>
+<div class="card">
+<div class="row" style="align-items:center"><h3 style="margin:0">Rest history</h3><button class="secondary" onclick="exportHistory()">Export CSV</button></div>
+<div id="historyList" class="muted">No saved rest periods yet.</div>
+</div>
+<div class="result"><strong>Important:</strong> SeaMate is a personal tracking aid, not an official MLC compliance determination or substitute for your ship's official records. Company and flag-State requirements may also apply. Keep your official records as instructed onboard.</div>
+</section>
+
+<footer class="card"><small>SeaMate prototype v0.2 · Rest entries are stored locally on this device. Calculators and tracker work offline after the app has loaded.</small></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function show(id,b){
+ document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+ $(id).classList.remove('hidden');
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+ b.classList.add('active');
+ if(id==='rest')renderRest();
+}
+function fmt(c,n){return c+' '+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+function calcSalary(){
+ const b=Number($('basic').value)||0, h=b*Number($('hra').value);
+ const gross=b+h+(Number($('otpay').value)||0)+(Number($('allow').value)||0);
+ const net=gross-(Number($('ded').value)||0);
+ $('salaryResult').textContent='Gross: '+fmt($('cur').value,gross)+' · Net: '+fmt($('cur').value,net);
+}
+function calcOT(){
+ const divisor=Number($('div').value);
+ if(divisor<=0){$('otResult').textContent='Please enter a valid monthly divisor.';return}
+ const rate=(Number($('otbasic').value)||0)/divisor;
+ const pay=rate*Number($('mult').value)*(Number($('hours').value)||0)+(Number($('otherot').value)||0);
+ $('otResult').textContent='Overtime pay: '+fmt($('otcur').value,pay)+' (hourly base: '+fmt($('otcur').value,rate)+')';
+}
+const STORAGE_KEY='seamate_rest_periods_v2';
+let periods=loadPeriods();
+let activeStart=localStorage.getItem('seamate_active_rest_v2')||'';
+function loadPeriods(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){return []}}
+function savePeriods(){localStorage.setItem(STORAGE_KEY,JSON.stringify(periods))}
+function localInputValue(d){const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16)}
+function hoursBetween(a,b){return Math.max(0,(b-a)/3600000)}
+function startRest(){
+ if(activeStart){return}
+ activeStart=new Date().toISOString();
+ localStorage.setItem('seamate_active_rest_v2',activeStart);
+ renderRest();
+}
+function endRest(){
+ if(!activeStart)return;
+ const end=new Date(), start=new Date(activeStart);
+ if(end<=start){alert('End time must be after start time.');return}
+ periods.push({start:start.toISOString(),end:end.toISOString()});
+ periods.sort((a,b)=>new Date(a.start)-new Date(b.start));
+ savePeriods();activeStart='';localStorage.removeItem('seamate_active_rest_v2');renderRest();
+}
+function addManualRest(){
+ const s=$('restStart').value,e=$('restEnd').value;
+ if(!s||!e){alert('Please enter both start and end times.');return}
+ const start=new Date(s),end=new Date(e);
+ if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){alert('Please enter a valid period. End must be after start.');return}
+ periods.push({start:start.toISOString(),end:end.toISOString()});
+ periods.sort((a,b)=>new Date(a.start)-new Date(b.start));
+ savePeriods();$('restStart').value='';$('restEnd').value='';renderRest();
+}
+function totalInWindow(from,to){
+ return periods.reduce((sum,p)=>{
+  const s=Math.max(new Date(p.start).getTime(),from),e=Math.min(new Date(p.end).getTime(),to);
+  return sum+(e>s?(e-s)/3600000:0);
+ },0);
+}
+function periodsInWindow(from,to){
+ return periods.map(p=>({s:new Date(p.start).getTime(),e:new Date(p.end).getTime()}))
+ .filter(p=>p.e>from&&p.s<to).sort((a,b)=>a.s-b.s);
+}
+function renderRest(){
+ const now=Date.now(),day=24*3600000,week=7*day;
+ const h24=totalInWindow(now-day,now),h7=totalInWindow(now-week,now);
+ const lastDay=periodsInWindow(now-day,now);
+ let splitText='Split-rest checks: ';
+ if(lastDay.length===0)splitText+='no rest periods recorded in the last 24 hours.';
+ else{
+  const countOK=lastDay.length<=2;
+  const sixOK=lastDay.some(p=>hoursBetween(Math.max(p.s,now-day),Math.min(p.e,now))>=6);
+  let gapOK=true;
+  for(let i=1;i<lastDay.length;i++){
+   const gap=hoursBetween(lastDay[i-1].e,lastDay[i].s);
+   if(gap>14)gapOK=false;
+  }
+  splitText+=(countOK?'period count OK':'more than 2 periods detected')+'; '+(sixOK?'one period is at least 6h':'no recorded period reaches 6h')+'; '+(gapOK?'recorded gap check OK':'gap over 14h detected')+'.';
+ }
+ const dOK=h24>=10,wOK=h7>=77;
+ $('restSummary').innerHTML=
+  '<span class="status '+(dOK?'good':'warn')+'">'+(dOK?'✓':'⚠')+' Last 24 hours: '+h24.toFixed(2)+' / 10h</span><br>'+
+  '<span class="status '+(wOK?'good':'warn')+'">'+(wOK?'✓':'⚠')+' Last 7 days: '+h7.toFixed(2)+' / 77h</span><br><br>'+splitText+
+  '<br><small>Rolling totals are calculated up to the current time. Split-rest checks are a screening aid based on the periods recorded in the last 24 hours.</small>';
+ if(activeStart){
+  $('activeStatus').textContent='Rest period running since '+new Date(activeStart).toLocaleString()+'.';
+  $('startBtn').disabled=true;$('endBtn').disabled=false;
+ }else{
+  $('activeStatus').textContent='No rest period currently running.';
+  $('startBtn').disabled=false;$('endBtn').disabled=true;
+ }
+ const list=$('historyList');
+ if(!periods.length){list.textContent='No saved rest periods yet.'}
+ else{
+  list.innerHTML='';
+  periods.slice().reverse().forEach((p,reverseIndex)=>{
+   const index=periods.length-1-reverseIndex;
+   const div=document.createElement('div');div.className='entry';
+   const duration=hoursBetween(new Date(p.start),new Date(p.end));
+   const strong=document.createElement('strong');strong.textContent=duration.toFixed(2)+' hours';
+   const detail=document.createElement('div');detail.textContent=new Date(p.start).toLocaleString()+' → '+new Date(p.end).toLocaleString();
+   const del=document.createElement('button');del.className='danger';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete this rest period?')){periods.splice(index,1);savePeriods();renderRest()}};
+   div.append(strong,detail,del);list.appendChild(div);
+  });
+ }
+}
+function exportHistory(){
+ if(!periods.length){alert('No rest history to export yet.');return}
+ const rows=[['Start','End','Duration hours'],...periods.map(p=>[p.start,p.end,hoursBetween(new Date(p.start),new Date(p.end)).toFixed(2)])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='seamate-rest-history.csv';a.click();URL.revokeObjectURL(url);
+}
+renderRest();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html> html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
